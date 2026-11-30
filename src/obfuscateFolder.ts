@@ -1,9 +1,11 @@
 import { posix as path } from 'path';
 import * as vscode from 'vscode';
 import { getOutputSettings } from './config';
-import { ObfuscationRun, outputFilesFor, writeOutputFiles } from './obfuscation';
+import { ObfuscationRun, checkObfuscated, outputFilesFor, writeOutputFiles } from './obfuscation';
 import { filePrefix, getMirroredOutputPath, hasOutputSuffix, isInOutputFolder } from './obfuscator';
 import { SOURCE_GLOB, SourceKind, sourceKindFromPath } from './pipeline';
+import { RunStats, formatStats, totalStats } from './report';
+import { formatIssue } from './syntaxCheck';
 import { displayName, errorMessage, readSource } from './util';
 
 interface Job {
@@ -14,6 +16,8 @@ interface Job {
 	outputRoot: vscode.Uri;
 	/** Per-file `identifiersPrefix` part, when `jsObfuscator.output.uniquePrefixes` is on. */
 	prefix?: string;
+	/** Syntax-check the output (`jsObfuscator.output.checkSyntax`). */
+	checkSyntax: boolean;
 }
 
 /**
@@ -61,6 +65,8 @@ export async function obfuscateFolders(log: vscode.OutputChannel, uri?: vscode.U
 		log.appendLine(`  skip  ${line}`);
 	}
 	const failures: string[] = [];
+	const broken: string[] = [];
+	const stats: RunStats[] = [];
 	let done = 0;
 	const run = new ObfuscationRun();
 
@@ -78,8 +84,15 @@ export async function obfuscateFolders(log: vscode.OutputChannel, uri?: vscode.U
 				try {
 					const obfuscated = await run.obfuscate(job.source, await readSource(job.source), job.kind, job.prefix);
 					await writeOutputFiles(outputFilesFor(obfuscated, job.output));
-					log.appendLine(`  ok    ${displayName(job.source)} -> ${displayName(job.output)}`);
+					stats.push(obfuscated.stats);
 					done++;
+					const issue = job.checkSyntax ? checkObfuscated(obfuscated) : undefined;
+					if (issue) {
+						log.appendLine(`  BAD   ${displayName(job.source)} -> ${displayName(job.output)}: syntax error at ${formatIssue(issue)}`);
+						broken.push(displayName(job.output));
+					} else {
+						log.appendLine(`  ok    ${displayName(job.source)} -> ${displayName(job.output)}  ${formatStats(obfuscated.stats)}`);
+					}
 				} catch (err) {
 					log.appendLine(`  FAIL  ${displayName(job.source)}: ${errorMessage(err)}`);
 					failures.push(displayName(job.source));
@@ -89,12 +102,18 @@ export async function obfuscateFolders(log: vscode.OutputChannel, uri?: vscode.U
 		},
 	);
 
-	const summary = `Obfuscated ${done} of ${jobs.length} file(s)${failures.length ? `, ${failures.length} failed` : ''}${cancelled ? ' (cancelled)' : ''}.`;
+	const summary =
+		`Obfuscated ${done} of ${jobs.length} file(s)` +
+		(failures.length ? `, ${failures.length} failed` : '') +
+		(broken.length ? `, ${broken.length} with syntax errors` : '') +
+		(cancelled ? ' (cancelled)' : '') +
+		(stats.length ? `: ${formatStats(totalStats(stats))}` : '') +
+		'.';
 	log.appendLine(`  ${summary}`);
 
 	const showLog = 'Show Log';
 	const reveal = 'Reveal in Explorer';
-	const action = failures.length || cancelled
+	const action = failures.length || broken.length || cancelled
 		? await vscode.window.showWarningMessage(`JS Obfuscator Pro: ${summary}`, showLog)
 		: await vscode.window.showInformationMessage(`JS Obfuscator Pro: ${summary}`, reveal, showLog);
 	if (action === showLog) {
@@ -110,7 +129,7 @@ async function collectJobs(scopes: vscode.Uri[]): Promise<{ jobs: Job[]; skipped
 	const skipped = new Map<string, string>();
 	for (const scope of scopes) {
 		const root = vscode.workspace.getWorkspaceFolder(scope)?.uri ?? scope;
-		const { suffix, folder, exclude, uniquePrefixes } = getOutputSettings(root);
+		const { suffix, folder, exclude, uniquePrefixes, checkSyntax } = getOutputSettings(root);
 		const outputRoot = vscode.Uri.joinPath(root, folder);
 		const files = await vscode.workspace.findFiles(new vscode.RelativePattern(scope, SOURCE_GLOB), combineGlobs(exclude));
 		for (const source of files) {
@@ -122,7 +141,7 @@ async function collectJobs(scopes: vscode.Uri[]): Promise<{ jobs: Job[]; skipped
 			}
 			const output = root.with({ path: outputPath });
 			const prefix = uniquePrefixes ? filePrefix(path.relative(root.path, source.path)) : undefined;
-			const job: Job = { source, kind, output, outputRoot, prefix };
+			const job: Job = { source, kind, output, outputRoot, prefix, checkSyntax };
 			// `app.ts` and `app.js` side by side both mirror to `app.js`; the JavaScript file wins, as it's usually the build of the other.
 			const existing = jobs.get(output.toString());
 			if (existing && existing.source.toString() !== source.toString()) {
@@ -158,7 +177,7 @@ async function collectJobs(scopes: vscode.Uri[]): Promise<{ jobs: Job[]; skipped
  * findFiles takes a single exclude glob, so several are joined as `{a,b}`. An empty list gives null, meaning no excludes.
  * VS Code globs don't nest braces, so only a lone pattern may use `{}` itself.
  */
-function combineGlobs(globs: string[]): string | null {
+export function combineGlobs(globs: string[]): string | null {
 	if (globs.length === 0) {
 		return null;
 	}

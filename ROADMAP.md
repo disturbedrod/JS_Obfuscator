@@ -5,16 +5,16 @@ user-facing changes of each release; this file tracks the plan. When an item is 
 **Done**, and add it to an "Unreleased" section at the top of the CHANGELOG (create it if needed). Rename that
 section to the version number when you release.
 
-_Last updated: 2026-10-18._
+_Last updated: 2026-11-30._
 
 ## Status
 
-- **Released:** 1.0.0 (2026-10-02), uploaded to the VS Code Marketplace by hand.
-- **Not yet released: 1.1.0**, on `macos_branch`. `package.json` is at 1.1.0 and the CHANGELOG entry is headed
-  "1.1.0 - Unreleased". It contains the javascript-obfuscator 5.9.0 upgrade, per-file prefixes in folder runs, tests,
-  ESLint, CI and the release workflow.
-- **Verified locally:** typecheck, lint, 44 unit tests, and 15 integration tests on VS Code 1.142 and 1.95.
-- **Not verified yet:** the GitHub Actions workflows, which have never run on GitHub.
+- **Latest release:** 1.1.0 (2026-10-22): the javascript-obfuscator 5.9.0 upgrade, per-file prefixes in folder runs,
+  tests, ESLint, CI and the release workflow.
+- **Earlier releases:** 1.0.0 (2026-10-02), uploaded to the VS Code Marketplace by hand.
+- **Unreleased:** C2 (run report) and C3 (syntax check of the output), in the CHANGELOG's "Unreleased" section.
+  `package.json` is at 1.1.5.
+- **Verified locally:** typecheck, lint, 56 unit tests, and 20 integration tests on VS Code 1.148 and 1.95.
 
 ## Done
 
@@ -28,7 +28,7 @@ _Last updated: 2026-10-18._
 - [x] **Phase 4:** Marketplace metadata (publisher, license, icon, repository links), unit and integration tests,
   ESLint, GitHub Actions CI, release workflow
 
-### 1.1.0 (not yet released)
+### 1.1.0 (released 2026-10-22)
 
 - [x] **A1:** javascript-obfuscator 5.8.0 → 5.9.0, which includes the 5.8.1 fixes for `controlFlowFlattening` and
   `transformObjectKeys`. The regenerated settings and schema did not change.
@@ -41,19 +41,27 @@ _Last updated: 2026-10-18._
 - [x] **D4:** release workflow for GitHub releases, Open VSX and the Marketplace (`.github/workflows/release.yml`),
   `npm run publish:ovsx`
 
+### Unreleased
+
+- [x] **C2: run report.** Size before and after, growth ratio and time: per file and in total in the log for folder
+  runs, and in the notification for single files (`src/report.ts`).
+- [x] **C3: check the output.** The output of file and folder runs is parsed with Acorn (each inline script for HTML)
+  and syntax errors are reported with their position (`src/syntaxCheck.ts`, setting `jsObfuscator.output.checkSyntax`).
+  Command **Check Obfuscated Output** for files and folders (`src/checkOutput.ts`).
+
 ## Next steps
 
-### 1. Publish 1.1.0
+### 1. Release setup (left over from 1.1.0)
 
-- [ ] Commit and push `macos_branch`, then check that the CI workflow passes on all three operating systems
+1.1.0 is released. Before the next release:
+
+- [ ] Check that the CI workflow passes on GitHub on all three operating systems
 - [ ] Open VSX one-time setup: sign in at open-vsx.org, sign the publisher agreement, create a token, run
   `npx ovsx create-namespace rsandoval1206 -p <token>`, and add the token as the `OVSX_PAT` repository secret
   (see README → Publishing)
 - [ ] Optional: add a Marketplace token as the `VSCE_PAT` secret. Without it, keep uploading the `.vsix` by hand.
-- [x] Set `version` to `1.1.0` in `package.json`
-- [ ] On release day, replace "Unreleased" in the CHANGELOG's `1.1.0` heading with the date
-- [ ] Merge to `main`, then push the tag `v1.1.0`. The release workflow does the rest. Or upload
-  `js-obfuscator-pro-1.1.0.vsix` (from `npm run package`) to the Marketplace by hand.
+- [ ] For each release: date the CHANGELOG heading, merge to `main`, then push the tag `vX.Y.Z`. The release workflow
+  does the rest. Or upload the `.vsix` from `npm run package` to the Marketplace by hand.
 
 ### 2. Fixes
 
@@ -66,10 +74,8 @@ _Last updated: 2026-10-18._
 
 ### 3. Small, high-value features
 
-- [ ] **C2: run report.** Show size before and after, growth ratio and time per file: in the log for folder runs, and
-  in the notification for single files.
-- [ ] **C3: check the output.** Syntax-check the obfuscated code (and optionally run it once for Node targets) to catch
-  broken output before it ships. Add it as a command and as an optional step after obfuscating.
+- [ ] **C3b: run the output once (Node targets).** Optional follow-up to C3: run the obfuscated file once in a child
+  process to catch runtime breakage. Runs the user's code, so it must be opt-in.
 - [ ] **C5: more settings.** Add settings for useful options that are only in `.obfuscatorrc.json` today: `domainLock`,
   `domainLockRedirectUrl`, `seed`, `identifiersPrefix`, `stringArrayWrappersCount`, `stringArrayWrappersType`,
   `renameProperties`, `forceTransformStrings`, `ignoreImports`, `simplify`. Edit `SETTINGS` in

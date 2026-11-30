@@ -1,8 +1,10 @@
 import * as vscode from 'vscode';
 import { getOutputSettings } from './config';
-import { ObfuscationRun, documentKind, outputFilesFor, writeOutputFiles } from './obfuscation';
+import { ObfuscationRun, checkObfuscated, documentKind, outputFilesFor, writeOutputFiles } from './obfuscation';
 import { getOutputPath } from './obfuscator';
 import { SourceKind } from './pipeline';
+import { RunStats, formatStats, totalStats } from './report';
+import { formatIssue } from './syntaxCheck';
 import { displayName, errorMessage, exists } from './util';
 
 /** Writes `<name>.obfuscated.js` next to each file, confirming before overwriting. */
@@ -22,7 +24,8 @@ export function obfuscateFileAs(uri?: vscode.Uri, uris?: vscode.Uri[]): Promise<
 async function obfuscateFiles(uri: vscode.Uri | undefined, uris: vscode.Uri[] | undefined, askForOutput: boolean): Promise<void> {
 	const documents = await resolveDocuments(uri, uris);
 	const run = new ObfuscationRun();
-	const written: vscode.Uri[] = [];
+	const written: { uri: vscode.Uri; stats: RunStats }[] = [];
+	let broken = 0;
 
 	for (const { document, kind } of documents) {
 		try {
@@ -37,17 +40,30 @@ async function obfuscateFiles(uri: vscode.Uri | undefined, uris: vscode.Uri[] | 
 			);
 
 			await writeOutputFiles(outputFilesFor(obfuscated, outputUri));
-			written.push(outputUri);
+			written.push({ uri: outputUri, stats: obfuscated.stats });
+
+			const issue = getOutputSettings(document.uri).checkSyntax ? checkObfuscated(obfuscated) : undefined;
+			if (issue) {
+				broken++;
+				vscode.window.showWarningMessage(
+					`JS Obfuscator Pro: wrote ${displayName(outputUri)}, but it has a syntax error at ${formatIssue(issue)}. Try another preset or fewer options, and report the problem if it persists.`,
+				);
+			}
 		} catch (err) {
 			vscode.window.showErrorMessage(`JS Obfuscator Pro: could not obfuscate ${displayName(document.uri)}: ${errorMessage(err)}`);
 		}
 	}
 
 	if (written.length === 1) {
-		await showOutput(written[0]);
-		vscode.window.showInformationMessage(`JS Obfuscator Pro: wrote ${displayName(written[0])}`);
+		await showOutput(written[0].uri);
+		if (!broken) {
+			vscode.window.showInformationMessage(`JS Obfuscator Pro: wrote ${displayName(written[0].uri)}: ${formatStats(written[0].stats)}.`);
+		}
 	} else if (written.length > 1) {
-		vscode.window.showInformationMessage(`JS Obfuscator Pro: wrote ${written.length} obfuscated files.`);
+		const total = formatStats(totalStats(written.map((w) => w.stats)));
+		vscode.window.showInformationMessage(
+			`JS Obfuscator Pro: wrote ${written.length} obfuscated files: ${total}${broken ? `. ${broken} have syntax errors` : ''}.`,
+		);
 	}
 }
 

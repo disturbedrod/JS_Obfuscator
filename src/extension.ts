@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { checkOutput } from './checkOutput';
 import { createConfigFile, selectPreset } from './configCommands';
 import { obfuscateFileAs, obfuscateFileToNewFile } from './obfuscateFile';
 import { obfuscateFolders } from './obfuscateFolder';
@@ -19,6 +20,9 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('jsObfuscator.obfuscateSelection', obfuscateSelection),
 		vscode.commands.registerCommand('jsObfuscator.obfuscateFolder', (uri?: unknown, uris?: unknown) =>
 			obfuscateFolders(log, asUri(uri), asUris(uris)),
+		),
+		vscode.commands.registerCommand('jsObfuscator.checkOutput', (uri?: unknown, uris?: unknown) =>
+			checkOutput(log, asUri(uri), asUris(uris)),
 		),
 		vscode.commands.registerCommand('jsObfuscator.selectPreset', selectPreset),
 		vscode.commands.registerCommand('jsObfuscator.createConfigFile', createConfigFile),

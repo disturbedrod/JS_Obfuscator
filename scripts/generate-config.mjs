@@ -192,19 +192,26 @@ const general = {
 			'Give each file in **Obfuscate All JavaScript in Folder** its own `identifiersPrefix` part, based on its path, so separately obfuscated scripts loaded on one page can\'t collide on the obfuscator\'s global helper functions. Added after any `identifiersPrefix` you set.',
 		order: 3,
 	},
+	'jsObfuscator.output.checkSyntax': {
+		type: 'boolean',
+		default: true,
+		markdownDescription:
+			'After obfuscating a file or folder, check that the output parses as JavaScript (each inline script, for HTML pages) and warn about any syntax error. The file is still written so you can inspect it. **Check Obfuscated Output** runs the same check on demand.',
+		order: 4,
+	},
 	'jsObfuscator.exclude': {
 		type: 'array',
 		items: { type: 'string' },
 		default: ['**/node_modules/**', '**/.git/**'],
 		markdownDescription:
 			'Glob patterns skipped by **Obfuscate All JavaScript in Folder**, such as `**/*.html` to leave HTML pages out. With more than one entry, patterns cannot contain `{}` themselves; add separate entries instead.',
-		order: 4,
+		order: 5,
 	},
 	'jsObfuscator.statusBar.enabled': {
 		type: 'boolean',
 		default: true,
 		markdownDescription: 'Show the preset that applies to the active JavaScript, TypeScript or HTML file in the status bar.',
-		order: 5,
+		order: 6,
 	},
 };
 const options = Object.fromEntries(

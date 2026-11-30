@@ -4,11 +4,15 @@ import * as vscode from 'vscode';
 import { OptionsResolver } from './config';
 import type { ObfuscatorOptions } from './obfuscator';
 import { ObfuscationResult, SourceKind, obfuscateSource, outputFiles, sourceKindFromLanguage } from './pipeline';
+import { RunStats, measure } from './report';
+import { SyntaxIssue, checkSyntax } from './syntaxCheck';
 
 export interface Obfuscated {
 	source: vscode.Uri;
+	kind: SourceKind;
 	result: ObfuscationResult;
 	options: ObfuscatorOptions;
+	stats: RunStats;
 }
 
 export interface OutputFileUri {
@@ -30,6 +34,7 @@ export class ObfuscationRun {
 	async obfuscate(source: vscode.Uri, text: string, kind: SourceKind, filePrefix?: string): Promise<Obfuscated> {
 		const resolved = await this.resolver.resolve(source);
 		const options = filePrefix ? { ...resolved, identifiersPrefix: `${resolved.identifiersPrefix ?? ''}${filePrefix}` } : resolved;
+		const started = performance.now();
 		const result = obfuscateSource(
 			{
 				text,
@@ -40,8 +45,13 @@ export class ObfuscationRun {
 			},
 			options,
 		);
-		return { source, result, options };
+		return { source, kind, result, options, stats: measure(text, result.code, performance.now() - started) };
 	}
+}
+
+/** Syntax-checks the obfuscated code (each inline script, for HTML); undefined when it parses. */
+export function checkObfuscated({ kind, result }: Obfuscated): SyntaxIssue | undefined {
+	return checkSyntax(result.code, kind === 'html' ? 'html' : 'javascript');
 }
 
 /** The obfuscated file at `output`, plus its `.map` file when separate source maps are on. */
