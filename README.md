@@ -15,6 +15,7 @@ All commands are in the Command Palette under **JS Obfuscator Pro**.
 | **Save Obfuscated Output** | Save icon in the preview's title bar | Writes the previewed code, like Obfuscate File to New File |
 | **Obfuscate Selection** | Editor right-click when text is selected in a JavaScript file | Replaces the selection (one Undo reverts it) |
 | **Obfuscate All JavaScript in Folder** | Explorer right-click on folders | Mirrored copy of the JS, TS and HTML files in `obfuscated/` |
+| **Check Obfuscated Output** | Explorer right-click on JS/HTML files and folders | Reports any syntax error in the file, or in each inline script of an HTML page; nothing is run or written |
 | **Select Obfuscation Preset** | Preset in the status bar | Changes `jsObfuscator.preset` |
 | **Create .obfuscatorrc.json** | | Starter config in the workspace root |
 
@@ -38,6 +39,20 @@ For an unsaved (untitled) editor, you are asked where to save the output.
 
 **JS Obfuscator Pro: Obfuscate File As…** is available from the same places. It does the same thing but asks where to save,
 suggesting `<name>.obfuscated.js`.
+
+When it's done, a notification shows the size before and after, the growth ratio and the time taken, for example
+`wrote app.obfuscated.js: 1.2 KB → 8.4 KB (7.0×) in 120 ms`. Sizes are of the code alone, without any source map.
+
+### Check the output
+
+After obfuscating a file or folder, the output is parsed (not run) to make sure it is still valid JavaScript; for HTML
+pages, each inline script is checked. If it isn't, you get a warning with the position of the error. The file is still
+written so you can look at it. Turn the check off with `jsObfuscator.output.checkSyntax`.
+
+Run **JS Obfuscator Pro: Check Obfuscated Output** to check files yourself: the active editor from the Command Palette,
+or JavaScript and HTML files and folders from the Explorer, such as the whole `obfuscated/` folder. For a single file,
+**Go to Error** jumps to the problem; for several, the errors are listed in the **JS Obfuscator Pro** output panel.
+Code passes if it parses either as a classic script (CommonJS included) or as an ES module.
 
 ### TypeScript
 
@@ -124,6 +139,8 @@ at the root of its workspace folder, mirroring the original structure: `src/lib/
   is usually the build of the other. The skipped TypeScript files are listed in the output panel.
 - Files that fail to parse are skipped and listed in the **JS Obfuscator Pro** output panel; the rest still run.
 - The run can be cancelled from the progress notification.
+- The output panel lists each file with its size before and after, growth ratio and time, followed by the totals.
+  Files whose output fails the syntax check are marked `BAD`.
 - Existing files in `obfuscated/` are overwritten, but stale files there are not deleted. Delete the folder for a clean build.
 - Every HTML page is written, with or without inline scripts. Other assets (CSS, images, JSON) are not copied.
 - Each file is obfuscated independently. Global names are not renamed by default, so code shared between files through
@@ -158,6 +175,7 @@ break if reformatted. Every preset hides all string literals. They are based on 
 | `jsObfuscator.output.suffix` | `.obfuscated` | Single-file output name: `app.js` becomes `app<suffix>.js` |
 | `jsObfuscator.output.folder` | `obfuscated` | Folder, relative to the workspace folder, for folder/workspace runs |
 | `jsObfuscator.output.uniquePrefixes` | `true` | Give each file in a folder/workspace run its own `identifiersPrefix` part so helper names can't collide |
+| `jsObfuscator.output.checkSyntax` | `true` | Check that the output of file and folder runs parses, and warn about syntax errors |
 | `jsObfuscator.exclude` | `**/node_modules/**`, `**/.git/**` | Globs skipped by folder/workspace runs |
 | `jsObfuscator.statusBar.enabled` | `true` | Show the active file's preset in the status bar |
 
@@ -196,9 +214,10 @@ From lowest to highest:
 
 - [x] **Phases 1–4:** file, folder and selection obfuscation; presets, settings and `.obfuscatorrc.json`; TypeScript,
   HTML, preview, status bar and source maps; tests, ESLint, CI and the release workflow
-- [x] **1.1.0 (built, not yet released):** javascript-obfuscator 5.9.0, per-file prefixes in folder runs
-- [ ] **Next:** publish 1.1.0 (including Open VSX), then fixes for Node.js debug protection and responsiveness, then
-  new features such as a run report, output checks and obfuscate-on-save
+- [x] **1.1.0 (released 2026-10-22):** javascript-obfuscator 5.9.0, per-file prefixes in folder runs
+- [x] **Unreleased:** run report (sizes, growth ratio, time) and output syntax check
+- [ ] **Next:** Open VSX publishing, fixes for Node.js debug protection and responsiveness, then more settings and
+  obfuscate-on-save
 
 [ROADMAP.md](ROADMAP.md) has the full plan: what has been done, the next steps in order, deferred dependency upgrades,
 and known issues. [CHANGELOG.md](CHANGELOG.md) lists the changes in each release.
@@ -288,4 +307,4 @@ token as the `VSCE_PAT` secret to let the release workflow publish.
 ## Credits
 
 Obfuscation is performed by [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator)
-(BSD-2-Clause).
+(BSD-2-Clause). The output syntax check uses [Acorn](https://github.com/acornjs/acorn) (MIT).

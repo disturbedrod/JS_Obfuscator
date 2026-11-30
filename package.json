@@ -2,7 +2,7 @@
   "name": "js-obfuscator-pro",
   "displayName": "JS Obfuscator Pro",
   "description": "Obfuscate JavaScript, TypeScript and inline HTML scripts from inside VS Code.",
-  "version": "1.1.0",
+  "version": "1.1.5",
   "publisher": "rsandoval1206",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -72,6 +72,11 @@
         "category": "JS Obfuscator Pro"
       },
       {
+        "command": "jsObfuscator.checkOutput",
+        "title": "Check Obfuscated Output",
+        "category": "JS Obfuscator Pro"
+      },
+      {
         "command": "jsObfuscator.selectPreset",
         "title": "Select Obfuscation Preset",
         "category": "JS Obfuscator Pro"
@@ -107,6 +112,10 @@
         {
           "command": "jsObfuscator.obfuscateFolder",
           "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "jsObfuscator.checkOutput",
+          "when": "editorLangId =~ /^(javascript|html)$/"
         },
         {
           "command": "jsObfuscator.createConfigFile",
@@ -167,6 +176,11 @@
           "command": "jsObfuscator.obfuscateFolder",
           "when": "explorerResourceIsFolder",
           "group": "7_modification@103"
+        },
+        {
+          "command": "jsObfuscator.checkOutput",
+          "when": "explorerResourceIsFolder || resourceExtname =~ /^\\.(js|mjs|cjs|html|htm)$/",
+          "group": "7_modification@104"
         }
       ]
     },
@@ -211,6 +225,12 @@
             "markdownDescription": "Give each file in **Obfuscate All JavaScript in Folder** its own `identifiersPrefix` part, based on its path, so separately obfuscated scripts loaded on one page can't collide on the obfuscator's global helper functions. Added after any `identifiersPrefix` you set.",
             "order": 3
           },
+          "jsObfuscator.output.checkSyntax": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "After obfuscating a file or folder, check that the output parses as JavaScript (each inline script, for HTML pages) and warn about any syntax error. The file is still written so you can inspect it. **Check Obfuscated Output** runs the same check on demand.",
+            "order": 4
+          },
           "jsObfuscator.exclude": {
             "type": "array",
             "items": {
@@ -221,13 +241,13 @@
               "**/.git/**"
             ],
             "markdownDescription": "Glob patterns skipped by **Obfuscate All JavaScript in Folder**, such as `**/*.html` to leave HTML pages out. With more than one entry, patterns cannot contain `{}` themselves; add separate entries instead.",
-            "order": 4
+            "order": 5
           },
           "jsObfuscator.statusBar.enabled": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "Show the preset that applies to the active JavaScript, TypeScript or HTML file in the status bar.",
-            "order": 5
+            "order": 6
           }
         }
       },
@@ -447,6 +467,7 @@
   },
   "dependencies": {
     "@jridgewell/remapping": "^2.3.5",
+    "acorn": "^8.15.0",
     "javascript-obfuscator": "^5.9.0",
     "parse5": "^7.3.0",
     "typescript": "^5.9.3"

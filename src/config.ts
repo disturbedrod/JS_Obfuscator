@@ -20,6 +20,7 @@ export interface OutputSettings {
 	folder: string;
 	exclude: string[];
 	uniquePrefixes: boolean;
+	checkSyntax: boolean;
 }
 
 interface RcConfig {
@@ -44,7 +45,8 @@ export function getOutputSettings(scope?: vscode.Uri): OutputSettings {
 
 	const exclude = config.get<string[]>('exclude', []).filter((glob) => typeof glob === 'string' && glob.trim());
 	const uniquePrefixes = config.get<boolean>('output.uniquePrefixes', true);
-	return { suffix, folder, exclude, uniquePrefixes };
+	const checkSyntax = config.get<boolean>('output.checkSyntax', true);
+	return { suffix, folder, exclude, uniquePrefixes, checkSyntax };
 }
 
 /**

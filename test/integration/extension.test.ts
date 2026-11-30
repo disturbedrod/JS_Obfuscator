@@ -57,9 +57,10 @@ describe('JS Obfuscator Pro extension', () => {
 	describe('Obfuscate File to New File', () => {
 		after(() => ['app.obfuscated.js', 'src/greet.obfuscated.js', 'page.obfuscated.html'].forEach(remove));
 
-		it('writes <name>.obfuscated.js next to a JavaScript file', async () => {
-			stubWindow('showInformationMessage', () => undefined);
+		it('writes <name>.obfuscated.js next to a JavaScript file and reports sizes and time', async () => {
+			const messages = stubWindow('showInformationMessage', () => undefined);
 			await vscode.commands.executeCommand('jsObfuscator.obfuscateFileToNewFile', file('app.js'));
+			assert.match(String(messages[0][0]), /^JS Obfuscator Pro: wrote app\.obfuscated\.js: \d+ B → [\d.]+ (B|KB) \([\d.]+×\) in \d+ ms\.$/);
 
 			const output = read('app.obfuscated.js');
 			assert.ok(!output.includes("'Hello'"));
@@ -139,18 +140,20 @@ describe('JS Obfuscator Pro extension', () => {
 			await settings().update('output.uniquePrefixes', undefined, vscode.ConfigurationTarget.Workspace);
 		});
 
-		async function runFolder(): Promise<unknown[][]> {
+		/** Runs the command, confirming the modal; returns the warning (confirmation first) and information messages. */
+		async function runFolder(): Promise<{ confirms: unknown[][]; messages: unknown[][] }> {
 			const confirms = stubWindow('showWarningMessage', (_message, options) =>
 				(options as vscode.MessageOptions | undefined)?.modal ? 'Obfuscate' : undefined,
 			);
-			stubWindow('showInformationMessage', () => undefined);
+			const messages = stubWindow('showInformationMessage', () => undefined);
 			await vscode.commands.executeCommand('jsObfuscator.obfuscateFolder');
-			return confirms;
+			return { confirms, messages };
 		}
 
 		it('mirrors every source file into obfuscated/ and skips excluded and declaration files', async () => {
-			const confirms = await runFolder();
+			const { confirms, messages } = await runFolder();
 			assert.match(String(confirms[0][0]), /^Obfuscate 4 files into obfuscated\/\?$/);
+			assert.match(String(messages[0][0]), /^JS Obfuscator Pro: Obfuscated 4 of 4 file\(s\): .+ → .+ \([\d.]+×\) in .+\.$/);
 
 			assert.strictEqual(runScripts([read('obfuscated/app.js')], 'greeting'), 'Hello from app');
 			assert.strictEqual(runScripts([read('obfuscated/src/greet.js')], 'tsGreeting'), 'Hi TypeScript');
@@ -185,6 +188,52 @@ describe('JS Obfuscator Pro extension', () => {
 			stubWindow('showWarningMessage', () => undefined);
 			await vscode.commands.executeCommand('jsObfuscator.obfuscateFolder');
 			assert.ok(!exists('obfuscated'));
+		});
+	});
+
+	describe('Check Obfuscated Output', () => {
+		before(() => {
+			fs.mkdirSync(file('checks').fsPath, { recursive: true });
+			fs.writeFileSync(file('checks/good.js').fsPath, 'var ok = 1;\n');
+			fs.writeFileSync(file('checks/broken.js').fsPath, 'var a = 1;\nvar b = ;\n');
+			fs.writeFileSync(file('checks/page.html').fsPath, '<p>x</p>\n<script>var ok = 1;</script>\n<script>\nvar = 2;\n</script>\n');
+		});
+		after(() => remove('checks'));
+
+		it('reports a file without errors', async () => {
+			const messages = stubWindow('showInformationMessage', () => undefined);
+			await vscode.commands.executeCommand('jsObfuscator.checkOutput', file('checks/good.js'));
+			assert.deepStrictEqual(messages.map((m) => m[0]), ['JS Obfuscator Pro: checks/good.js has no syntax errors.']);
+		});
+
+		it('reports the position of a syntax error and can go to it', async () => {
+			const warnings = stubWindow('showWarningMessage', () => 'Go to Error');
+			await vscode.commands.executeCommand('jsObfuscator.checkOutput', file('checks/broken.js'));
+			assert.strictEqual(warnings[0][0], 'JS Obfuscator Pro: checks/broken.js has a syntax error at line 2, column 9: Unexpected token.');
+			const editor = vscode.window.activeTextEditor;
+			assert.strictEqual(editor?.document.uri.toString(), file('checks/broken.js').toString());
+			assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [1, 8]);
+		});
+
+		it('checks the inline scripts of an HTML page', async () => {
+			const warnings = stubWindow('showWarningMessage', () => undefined);
+			await vscode.commands.executeCommand('jsObfuscator.checkOutput', file('checks/page.html'));
+			assert.match(String(warnings[0][0]), /page\.html has a syntax error at inline <script> 2, line 4, column 5: Unexpected token\.$/);
+		});
+
+		it('checks every JavaScript and HTML file in a folder', async () => {
+			const warnings = stubWindow('showWarningMessage', () => undefined);
+			await vscode.commands.executeCommand('jsObfuscator.checkOutput', file('checks'));
+			assert.strictEqual(warnings[0][0], 'JS Obfuscator Pro: 2 of 3 files have syntax errors or could not be checked.');
+		});
+
+		it('passes the output of a folder run', async () => {
+			stubWindow('showWarningMessage', (_message, options) => ((options as vscode.MessageOptions | undefined)?.modal ? 'Obfuscate' : undefined));
+			const messages = stubWindow('showInformationMessage', () => undefined);
+			await vscode.commands.executeCommand('jsObfuscator.obfuscateFolder', file('src'));
+			await vscode.commands.executeCommand('jsObfuscator.checkOutput', file('obfuscated'));
+			remove('obfuscated');
+			assert.strictEqual(messages.at(-1)?.[0], 'JS Obfuscator Pro: obfuscated/src/greet.js has no syntax errors.');
 		});
 	});
 

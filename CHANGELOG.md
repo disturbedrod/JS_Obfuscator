@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Run report: after obfuscating, the notification shows the size before and after, the growth ratio and the time taken
+  (totals for several files). Folder runs list the same for each file in the **JS Obfuscator Pro** output panel.
+- Output check: the output of file and folder runs is parsed to make sure it is still valid JavaScript (each inline
+  script, for HTML pages), with a warning that gives the position of any syntax error. Turn it off with
+  `jsObfuscator.output.checkSyntax`.
+- **Check Obfuscated Output** command: syntax-checks the active file, or JavaScript and HTML files and folders from the
+  Explorer, without running them. **Go to Error** jumps to the problem.
+
 ## 1.1.0 - 2026-10-22
 
 ### Added
