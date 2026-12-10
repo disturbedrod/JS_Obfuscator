@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { getOutputSettings } from './config';
 import { combineGlobs } from './obfuscateFolder';
-import { sourceKindFromPath } from './pipeline';
+import { sourceKindFromPath } from './sources';
 import { SyntaxIssue, checkSyntax, formatIssue } from './syntaxCheck';
 import { displayName, errorMessage, readSource } from './util';
 

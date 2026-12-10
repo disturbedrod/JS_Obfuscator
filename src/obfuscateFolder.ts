@@ -1,9 +1,9 @@
 import { posix as path } from 'path';
 import * as vscode from 'vscode';
 import { getOutputSettings } from './config';
-import { ObfuscationRun, checkObfuscated, outputFilesFor, writeOutputFiles } from './obfuscation';
+import { ObfuscationCancelled, ObfuscationRun, checkObfuscated, outputFilesFor, writeOutputFiles } from './obfuscation';
 import { filePrefix, getMirroredOutputPath, hasOutputSuffix, isInOutputFolder } from './obfuscator';
-import { SOURCE_GLOB, SourceKind, sourceKindFromPath } from './pipeline';
+import { SOURCE_GLOB, SourceKind, sourceKindFromPath } from './sources';
 import { RunStats, formatStats, totalStats } from './report';
 import { formatIssue } from './syntaxCheck';
 import { displayName, errorMessage, readSource } from './util';
@@ -78,11 +78,10 @@ export async function obfuscateFolders(log: vscode.OutputChannel, uri?: vscode.U
 					return true;
 				}
 				progress.report({ message: displayName(job.source), increment: 100 / jobs.length });
-				// Obfuscation is synchronous; yield so the progress UI and Cancel button stay responsive.
-				await new Promise((resolve) => setImmediate(resolve));
 
 				try {
-					const obfuscated = await run.obfuscate(job.source, await readSource(job.source), job.kind, job.prefix);
+					// Runs on the worker thread; Cancel stops it mid-file, and that file is not written.
+					const obfuscated = await run.obfuscate(job.source, await readSource(job.source), job.kind, job.prefix, token);
 					await writeOutputFiles(outputFilesFor(obfuscated, job.output));
 					stats.push(obfuscated.stats);
 					done++;
@@ -94,6 +93,9 @@ export async function obfuscateFolders(log: vscode.OutputChannel, uri?: vscode.U
 						log.appendLine(`  ok    ${displayName(job.source)} -> ${displayName(job.output)}  ${formatStats(obfuscated.stats)}`);
 					}
 				} catch (err) {
+					if (err instanceof ObfuscationCancelled) {
+						return true;
+					}
 					log.appendLine(`  FAIL  ${displayName(job.source)}: ${errorMessage(err)}`);
 					failures.push(displayName(job.source));
 				}

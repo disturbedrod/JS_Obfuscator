@@ -1,4 +1,8 @@
 import * as assert from 'assert';
+import { spawnSync } from 'child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import {
 	KNOWN_OPTIONS,
 	PRESET_NAMES,
@@ -10,9 +14,10 @@ import {
 	hasOutputSuffix,
 	isInOutputFolder,
 	isPresetName,
-	obfuscateCode,
 	toPresetName,
 } from '../../src/obfuscator';
+import * as JavaScriptObfuscator from 'javascript-obfuscator';
+import { obfuscateCode } from '../../src/pipeline';
 import { runScripts } from '../helpers';
 
 describe('obfuscator', () => {
@@ -35,6 +40,38 @@ describe('obfuscator', () => {
 		it('ignores optionsPreset in overrides; the preset picks it', () => {
 			assert.strictEqual(buildOptions('high', { optionsPreset: 'low-obfuscation' }).optionsPreset, 'high-obfuscation');
 		});
+
+		it('turns the debug protection interval off for Node targets', () => {
+			const options = buildOptions('high', { target: 'node' });
+			assert.strictEqual(options.debugProtectionInterval, 0);
+			assert.strictEqual(options.debugProtection, undefined, 'debugProtection itself is left to the preset');
+		});
+
+		it('leaves the debug protection interval to the preset for other targets', () => {
+			for (const target of [undefined, 'browser', 'browser-no-eval', 'service-worker'] as const) {
+				assert.strictEqual(buildOptions('high', target ? { target } : {}).debugProtectionInterval, undefined, String(target));
+			}
+		});
+
+		it('keeps a debug protection interval set in any override layer, even for Node targets', () => {
+			assert.strictEqual(buildOptions('high', { debugProtectionInterval: 2000 }, { target: 'node' }).debugProtectionInterval, 2000);
+			assert.strictEqual(buildOptions('high', { target: 'node', debugProtectionInterval: 4000 }).debugProtectionInterval, 4000);
+		});
+
+		it('lets Node.js scripts obfuscated with the high preset exit', function () {
+			this.timeout(20000);
+			const code = obfuscateCode("process.exitCode = 7;", buildOptions('high', { target: 'node', seed: 1 }));
+			const dir = mkdtempSync(join(tmpdir(), 'js-obfuscator-'));
+			try {
+				const file = join(dir, 'app.js');
+				writeFileSync(file, code);
+				const run = spawnSync(process.execPath, [file], { timeout: 10000 });
+				assert.ifError(run.error);
+				assert.strictEqual(run.status, 7);
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		});
 	});
 
 	describe('preset names', () => {
@@ -53,6 +90,11 @@ describe('obfuscator', () => {
 		assert.ok(KNOWN_OPTIONS.has('identifiersPrefix'));
 		assert.ok(!KNOWN_OPTIONS.has('config'));
 		assert.ok(!KNOWN_OPTIONS.has('exclude'));
+	});
+
+	it('KNOWN_OPTIONS matches the installed javascript-obfuscator (run npm run generate-config if not)', () => {
+		const library = Object.keys(JavaScriptObfuscator.getOptionsByPreset('default')).filter((name) => name !== 'config' && name !== 'exclude');
+		assert.deepStrictEqual([...KNOWN_OPTIONS].sort(), library.sort());
 	});
 
 	describe('output paths', () => {
@@ -115,7 +157,7 @@ describe('obfuscator', () => {
 
 		for (const preset of PRESET_NAMES) {
 			it(`keeps behaviour with the ${preset} preset`, () => {
-				// Debug protection keeps a timer running, which would keep the test process alive.
+				// Debug protection's timer would keep the test process alive, and `debugger` would pause under a debugger.
 				const code = obfuscateCode(source, buildOptions(preset, { debugProtection: false, debugProtectionInterval: 0, seed: 1 }));
 				assert.ok(!code.includes("'alpha'"), 'strings should be encoded');
 				assert.strictEqual(runScripts([code], 'result'), 'false|true|fallback|ALPHA-BETA|0');

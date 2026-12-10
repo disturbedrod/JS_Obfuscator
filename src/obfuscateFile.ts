@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
 import { getOutputSettings } from './config';
-import { ObfuscationRun, checkObfuscated, documentKind, outputFilesFor, writeOutputFiles } from './obfuscation';
+import { ObfuscationCancelled, ObfuscationRun, checkObfuscated, documentKind, outputFilesFor, writeOutputFiles } from './obfuscation';
 import { getOutputPath } from './obfuscator';
-import { SourceKind } from './pipeline';
+import { SourceKind } from './sources';
 import { RunStats, formatStats, totalStats } from './report';
 import { formatIssue } from './syntaxCheck';
 import { displayName, errorMessage, exists } from './util';
@@ -35,8 +35,8 @@ async function obfuscateFiles(uri: vscode.Uri | undefined, uris: vscode.Uri[] | 
 			}
 
 			const obfuscated = await vscode.window.withProgress(
-				{ location: vscode.ProgressLocation.Notification, title: `Obfuscating ${displayName(document.uri)}…` },
-				() => run.obfuscate(document.uri, document.getText(), kind),
+				{ location: vscode.ProgressLocation.Notification, title: `Obfuscating ${displayName(document.uri)}…`, cancellable: true },
+				(_progress, token) => run.obfuscate(document.uri, document.getText(), kind, undefined, token),
 			);
 
 			await writeOutputFiles(outputFilesFor(obfuscated, outputUri));
@@ -50,6 +50,10 @@ async function obfuscateFiles(uri: vscode.Uri | undefined, uris: vscode.Uri[] | 
 				);
 			}
 		} catch (err) {
+			if (err instanceof ObfuscationCancelled) {
+				// Cancel stops the whole command, not just this file; files already written are reported below.
+				break;
+			}
 			vscode.window.showErrorMessage(`JS Obfuscator Pro: could not obfuscate ${displayName(document.uri)}: ${errorMessage(err)}`);
 		}
 	}

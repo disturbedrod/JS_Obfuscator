@@ -1,6 +1,34 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - Unreleased
+
+### Fixed
+
+- Node.js scripts obfuscated with the `high` preset no longer run forever. When `target` is `node`,
+  `debugProtectionInterval` is set to `0`, so debug protection runs once instead of on a timer that kept the process
+  alive. Set `debugProtectionInterval` in `.obfuscatorrc.json` to keep a timer anyway.
+
+### Changed
+
+- Obfuscation runs on a background thread, so VS Code no longer freezes on large files or with the `high` preset.
+  **Cancel** in the progress notification now stops the file being obfuscated at once instead of waiting for it to
+  finish, and that file is not written. File, preview and selection commands can be cancelled too.
+- The extension loads faster: the obfuscator and TypeScript are only loaded, on that thread, when you first obfuscate.
+- javascript-obfuscator upgraded from 5.9.0 to 5.12.0. The options are unchanged. Fixes that affect this extension:
+  - The helper code added by `selfDefending`, `disableConsoleOutput`, `debugProtection` and `domainLock` is no longer
+    placed before a `'use strict'` directive, which turned strict mode off. This affected the `low`, `medium` and `high`
+    presets.
+  - `controlFlowFlattening` (`medium` and `high` presets) no longer turns `let`/`const` into `var` inside some
+    callbacks, breaks `#x in obj` private brand checks, or drops the `?.` in `foo?.(x).bar()`.
+  - `numbersToExpressions` no longer produces invalid code for numeric class member keys, and `splitStrings` and the
+    string array no longer break a quoted `constructor` class key.
+  - Identifiers in functions nested inside class field initializers are now renamed.
+  - Template literals become `String.prototype.concat` calls instead of `+`, so an object inside `${}` is converted
+    with `toString()` rather than `valueOf()`, as in the original code.
+  - Functions marked with a `/* javascript-obfuscator:vm */` comment are left unobfuscated, for the library's paid VM
+    obfuscation.
+
+## 1.1.5 - 2026-11-29
 
 ### Added
 
@@ -11,6 +39,10 @@
   `jsObfuscator.output.checkSyntax`.
 - **Check Obfuscated Output** command: syntax-checks the active file, or JavaScript and HTML files and folders from the
   Explorer, without running them. **Go to Error** jumps to the problem.
+
+### Changed
+
+- New runtime dependency: [Acorn](https://github.com/acornjs/acorn) 8.15, used for the output check.
 
 ## 1.1.0 - 2026-10-22
 

@@ -43,6 +43,10 @@ suggesting `<name>.obfuscated.js`.
 When it's done, a notification shows the size before and after, the growth ratio and the time taken, for example
 `wrote app.obfuscated.js: 1.2 KB → 8.4 KB (7.0×) in 120 ms`. Sizes are of the code alone, without any source map.
 
+Obfuscation runs on a background thread, so VS Code stays responsive even with large files or the `high` preset.
+**Cancel** in the progress notification stops it straight away, and nothing is written for that file. This works the
+same for the preview, selections and folder runs.
+
 ### Check the output
 
 After obfuscating a file or folder, the output is parsed (not run) to make sure it is still valid JavaScript; for HTML
@@ -138,7 +142,8 @@ at the root of its workspace folder, mirroring the original structure: `src/lib/
 - When `app.ts` and `app.js` sit side by side, both would become `obfuscated/app.js`. The JavaScript file wins, since it
   is usually the build of the other. The skipped TypeScript files are listed in the output panel.
 - Files that fail to parse are skipped and listed in the **JS Obfuscator Pro** output panel; the rest still run.
-- The run can be cancelled from the progress notification.
+- **Cancel** in the progress notification stops the run at once, even part-way through a large file. Files already
+  written are kept; the file in progress is not written.
 - The output panel lists each file with its size before and after, growth ratio and time, followed by the totals.
   Files whose output fails the syntax check are marked `BAD`.
 - Existing files in `obfuscated/` are overwritten, but stale files there are not deleted. Delete the folder for a clean build.
@@ -160,11 +165,15 @@ Pick a preset with **JS Obfuscator Pro: Select Obfuscation Preset**, or set `jsO
 | `default` | Renamed identifiers, every string moved into a base64-encoded string array | |
 | `low` | Self-defending code, console output disabled | Output breaks if reformatted; `console.log` and friends do nothing |
 | `medium` | Control-flow flattening, dead code, split strings, numbers as expressions, obfuscated object keys | Slower and several times larger |
-| `high` | rc4 string encoding, debug protection | Much slower and larger. **Browser code only**: debug protection keeps a timer running, so Node.js scripts never exit |
+| `high` | rc4 string encoding, debug protection | Much slower and larger. For Node.js code, set `target` to `node`: the debug-protection timer would otherwise keep the process from exiting |
 
 Each preset includes everything in the presets above it, so `medium` and `high` also disable console output and
 break if reformatted. Every preset hides all string literals. They are based on javascript-obfuscator's own presets of the same names;
 `default`, `low` and `medium` go further on strings than the library does.
+
+When `target` is `node`, the extension sets `debugProtectionInterval` to `0`, so debug protection runs once at start-up
+instead of on a timer that would keep Node.js processes alive. Set `debugProtectionInterval` yourself in
+`.obfuscatorrc.json` to override this.
 
 ### Settings
 
@@ -215,8 +224,12 @@ From lowest to highest:
 - [x] **Phases 1–4:** file, folder and selection obfuscation; presets, settings and `.obfuscatorrc.json`; TypeScript,
   HTML, preview, status bar and source maps; tests, ESLint, CI and the release workflow
 - [x] **1.1.0 (released 2026-10-22):** javascript-obfuscator 5.9.0, per-file prefixes in folder runs
-- [x] **Unreleased:** run report (sizes, growth ratio, time) and output syntax check
-- [ ] **Next:** Open VSX publishing, fixes for Node.js debug protection and responsiveness, then more settings and
+- [x] **1.1.5 (released 2026-11-29):** run report (sizes, growth ratio, time) and output syntax check, with the
+  **Check Obfuscated Output** command
+- [x] **1.2.0 (not yet released):** javascript-obfuscator 5.12.0 (strict-mode and control-flow-flattening fixes);
+  Node.js scripts obfuscated with the `high` preset exit normally; obfuscation on a background thread, with Cancel
+  that stops a file part-way
+- [ ] **Next:** Open VSX publishing, then more settings and
   obfuscate-on-save
 
 [ROADMAP.md](ROADMAP.md) has the full plan: what has been done, the next steps in order, deferred dependency upgrades,
@@ -232,9 +245,17 @@ npm run compile
 Press **F5** in VS Code to launch an Extension Development Host with the extension loaded
 (or **Ctrl+F5**, see [Troubleshooting](#troubleshooting)).
 
-The extension is bundled with esbuild into `out/extension.js`, so runtime dependencies (`javascript-obfuscator`,
-`typescript`, `parse5` and `@jridgewell/remapping`) are included in the package even though `node_modules` is excluded.
-`npm run package` minifies the bundle.
+The extension is bundled with esbuild into two files, so runtime dependencies are included in the package even though
+`node_modules` is excluded. `npm run package` minifies both.
+
+- `out/extension.js` is the extension itself. It stays small and starts fast: it never loads `javascript-obfuscator` or
+  `typescript`.
+- `out/worker.js` (from `src/worker.ts`) is the worker thread that obfuscates, with `javascript-obfuscator`,
+  `typescript`, `parse5` and `@jridgewell/remapping`. It starts on the first obfuscation and stops after a minute idle.
+  Cancel terminates it; the next job starts a new one.
+
+`npm run generate-config` also writes `src/knownOptions.ts`, the option names used to check `.obfuscatorrc.json`
+files without loading the library.
 
 | Script | Purpose |
 | --- | --- |
@@ -269,7 +290,7 @@ VS Code 1.95 on Linux, and uploads the `.vsix` as a build artifact.
   opens, use **File → Open Folder…** to open the other project. That window remembers the folder for next time. After
   code changes, press **Cmd/Ctrl+R** in it to reload.
 - **As an installed extension:** run `npm run package`, then **Extensions → … → Install from VSIX**, or
-  `code --install-extension js-obfuscator-pro-1.1.0.vsix`. Reinstall after every change.
+  `code --install-extension js-obfuscator-pro-1.2.0.vsix`. Reinstall after every change.
 
 ### Troubleshooting
 

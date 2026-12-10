@@ -1,11 +1,13 @@
 import * as nodePath from 'path';
-import type { CompilerOptions } from 'typescript';
 import * as vscode from 'vscode';
 import { OptionsResolver } from './config';
 import type { ObfuscatorOptions } from './obfuscator';
-import { ObfuscationResult, SourceKind, obfuscateSource, outputFiles, sourceKindFromLanguage } from './pipeline';
+import { ObfuscatorWorker } from './obfuscatorWorker';
 import { RunStats, measure } from './report';
+import { ObfuscationResult, SourceKind, outputFiles, sourceKindFromLanguage } from './sources';
 import { SyntaxIssue, checkSyntax } from './syntaxCheck';
+
+export { ObfuscationCancelled } from './obfuscatorWorker';
 
 export interface Obfuscated {
 	source: vscode.Uri;
@@ -20,32 +22,60 @@ export interface OutputFileUri {
 	text: string;
 }
 
+let worker: ObfuscatorWorker | undefined;
+
+/** The shared obfuscation worker thread, bundled next to the extension as out/worker.js. */
+function getWorker(): ObfuscatorWorker {
+	worker ??= new ObfuscatorWorker(nodePath.join(__dirname, 'worker.js'));
+	return worker;
+}
+
+/** Stops the worker thread; call on deactivation. */
+export function disposeWorker(): void {
+	worker?.dispose();
+	worker = undefined;
+}
+
 /** JavaScript, TypeScript (not declaration files) or HTML; undefined for anything we can't obfuscate. */
 export function documentKind(document: vscode.TextDocument): SourceKind | undefined {
 	return sourceKindFromLanguage(document.languageId, document.uri.path);
 }
 
+let nextRunId = 1;
+
 /** One command run. Create one per run so `.obfuscatorrc.json` and `tsconfig.json` files are read once each. */
 export class ObfuscationRun {
 	private readonly resolver = new OptionsResolver();
-	private readonly tsConfigCache = new Map<string, CompilerOptions>();
+	private readonly id = nextRunId++;
 
-	/** `filePrefix` is appended to the resolved `identifiersPrefix`; folder runs pass one per file. */
-	async obfuscate(source: vscode.Uri, text: string, kind: SourceKind, filePrefix?: string): Promise<Obfuscated> {
-		const resolved = await this.resolver.resolve(source);
+	/**
+	 * Obfuscates on the worker thread. `filePrefix` is appended to the resolved `identifiersPrefix`; folder runs pass
+	 * one per file. Rejects with `ObfuscationCancelled` if `token` is cancelled, stopping the work mid-file.
+	 */
+	async obfuscate(source: vscode.Uri, text: string, kind: SourceKind, filePrefix?: string, token?: vscode.CancellationToken): Promise<Obfuscated> {
+		const resolved = await this.resolveOptions(source);
 		const options = filePrefix ? { ...resolved, identifiersPrefix: `${resolved.identifiersPrefix ?? ''}${filePrefix}` } : resolved;
-		const started = performance.now();
-		const result = obfuscateSource(
-			{
-				text,
-				kind,
-				fileName: source.path,
-				configSearchDir: source.scheme === 'file' ? nodePath.dirname(source.fsPath) : undefined,
-				tsConfigCache: this.tsConfigCache,
-			},
+		const { result, ms } = await getWorker().obfuscate(
+			this.id,
+			{ text, kind, fileName: source.path, configSearchDir: source.scheme === 'file' ? nodePath.dirname(source.fsPath) : undefined },
 			options,
+			token,
 		);
-		return { source, kind, result, options, stats: measure(text, result.code, performance.now() - started) };
+		return { source, kind, result, options, stats: measure(text, result.code, ms) };
+	}
+
+	/** The obfuscator options for a file: preset, settings and the nearest `.obfuscatorrc.json`. */
+	resolveOptions(source: vscode.Uri): Promise<ObfuscatorOptions> {
+		return this.resolver.resolve(source);
+	}
+
+	/**
+	 * Obfuscates a fragment of JavaScript (a selection) on the worker thread. Never with a source map: one for a
+	 * fragment spliced into a file would point at the wrong place.
+	 */
+	async obfuscateFragment(text: string, options: ObfuscatorOptions, token?: vscode.CancellationToken): Promise<string> {
+		const { result } = await getWorker().obfuscate(this.id, { text, kind: 'javascript', fileName: 'selection.js' }, { ...options, sourceMap: false }, token);
+		return result.code;
 	}
 }
 

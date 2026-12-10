@@ -5,16 +5,17 @@ user-facing changes of each release; this file tracks the plan. When an item is 
 **Done**, and add it to an "Unreleased" section at the top of the CHANGELOG (create it if needed). Rename that
 section to the version number when you release.
 
-_Last updated: 2026-11-30._
+_Last updated: 2026-12-09._
 
 ## Status
 
-- **Latest release:** 1.1.0 (2026-10-22): the javascript-obfuscator 5.9.0 upgrade, per-file prefixes in folder runs,
-  tests, ESLint, CI and the release workflow.
-- **Earlier releases:** 1.0.0 (2026-10-02), uploaded to the VS Code Marketplace by hand.
-- **Unreleased:** C2 (run report) and C3 (syntax check of the output), in the CHANGELOG's "Unreleased" section.
-  `package.json` is at 1.1.5.
-- **Verified locally:** typecheck, lint, 56 unit tests, and 20 integration tests on VS Code 1.148 and 1.95.
+- **Latest release:** 1.1.5 (2026-11-29): C2 (run report) and C3 (syntax check of the output, **Check Obfuscated
+  Output** command).
+- **Earlier releases:** 1.1.0 (2026-10-22): the javascript-obfuscator 5.9.0 upgrade, per-file prefixes in folder runs,
+  tests, ESLint, CI and the release workflow. 1.0.0 (2026-10-02), uploaded to the VS Code Marketplace by hand.
+- **Unreleased: 1.2.0.** A3 (javascript-obfuscator 5.12.0), B2 (Node.js debug protection) and B3 (worker thread), in the CHANGELOG's "1.2.0 - Unreleased" section.
+  `package.json` is at 1.2.0; date the heading on release day.
+- **Verified locally:** typecheck, lint, 69 unit tests, and 22 integration tests on VS Code 1.150 and 1.95.
 
 ## Done
 
@@ -41,19 +42,34 @@ _Last updated: 2026-11-30._
 - [x] **D4:** release workflow for GitHub releases, Open VSX and the Marketplace (`.github/workflows/release.yml`),
   `npm run publish:ovsx`
 
-### Unreleased
+### 1.1.5 (released 2026-11-29)
 
 - [x] **C2: run report.** Size before and after, growth ratio and time: per file and in total in the log for folder
   runs, and in the notification for single files (`src/report.ts`).
 - [x] **C3: check the output.** The output of file and folder runs is parsed with Acorn (each inline script for HTML)
   and syntax errors are reported with their position (`src/syntaxCheck.ts`, setting `jsObfuscator.output.checkSyntax`).
-  Command **Check Obfuscated Output** for files and folders (`src/checkOutput.ts`).
+  Command **Check Obfuscated Output** for files and folders (`src/checkOutput.ts`). Adds Acorn as a dependency.
+
+### 1.2.0 (not yet released)
+
+- [x] **A3:** javascript-obfuscator 5.9.0 → 5.12.0: fixes helper code turning strict mode off, several
+  `controlFlowFlattening` bugs and template-literal conversion. Needs Node.js 20, which VS Code 1.95 already has. The
+  regenerated settings and schema did not change.
+- [x] **B2: debug protection under Node.js.** With `target` set to `node`, `buildOptions` sets
+  `debugProtectionInterval` to 0 unless an override layer (settings or `.obfuscatorrc.json`) sets it, so scripts
+  obfuscated with the `high` preset exit. Unit tests include running the output in a Node.js child process.
+- [x] **B3: keep VS Code responsive.** Obfuscation runs on a `worker_threads` thread (`src/worker.ts`, bundled to
+  `out/worker.js`; client in `src/obfuscatorWorker.ts`). Cancel terminates the thread to stop a file mid-way; other
+  queued jobs move to a new thread; the thread stops after 60 s idle. Every command (file, preview, selection, folder)
+  is cancellable. The extension bundle no longer loads TypeScript or javascript-obfuscator (6.5 MB → 0.33 MB): light
+  helpers moved to `src/sources.ts`, and the option names used to check `.obfuscatorrc.json` are generated into
+  `src/knownOptions.ts`.
 
 ## Next steps
 
 ### 1. Release setup (left over from 1.1.0)
 
-1.1.0 is released. Before the next release:
+1.1.5 is released. Before the next release:
 
 - [ ] Check that the CI workflow passes on GitHub on all three operating systems
 - [ ] Open VSX one-time setup: sign in at open-vsx.org, sign the publisher agreement, create a token, run
@@ -65,12 +81,7 @@ _Last updated: 2026-11-30._
 
 ### 2. Fixes
 
-- [ ] **B2: debug protection under Node.js.** With the `high` preset, debug protection keeps a timer running, so Node
-  scripts never exit. _Open decision:_ when `target` is `node`, turn off `debugProtectionInterval` automatically, or
-  only warn. Files: `src/obfuscator.ts` (`buildOptions`), the README presets table, plus a unit test.
-- [ ] **B3: keep VS Code responsive.** Obfuscation is synchronous and blocks the extension host on large files or the
-  `high` preset. Run each job in a `worker_threads` worker so Cancel can stop a file mid-way. Files: new
-  `src/worker.ts`, `src/obfuscation.ts`, and a second esbuild entry point in `package.json`.
+None open.
 
 ### 3. Small, high-value features
 

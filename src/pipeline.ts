@@ -2,44 +2,15 @@ import { posix as path } from 'path';
 import * as JavaScriptObfuscator from 'javascript-obfuscator';
 import type { CompilerOptions } from 'typescript';
 import { replaceInlineScripts } from './html';
-import type { ObfuscatorOptions } from './obfuscator';
-import { OutputFile, SourceMap, chainSourceMaps, stripSourceMapComment, withSourceMap } from './sourceMap';
+import { buildOptions, type ObfuscatorOptions } from './obfuscator';
+import { SourceMap, chainSourceMaps, stripSourceMapComment } from './sourceMap';
+import type { ObfuscationResult, SourceKind } from './sources';
 import { transpileTypeScript } from './typescript';
 
-// Kept free of `vscode` imports so it can be unit tested outside the extension host.
+// Kept free of `vscode` imports so it can be unit tested outside the extension host. Loads TypeScript and
+// javascript-obfuscator, so in the extension only the worker (src/worker.ts) imports it.
 
-export type SourceKind = 'javascript' | 'typescript' | 'html';
-
-/** Files a folder run picks up. Declaration files (`.d.ts`) match too and are filtered by {@link sourceKindFromPath}. */
-export const SOURCE_GLOB = '**/*.{js,mjs,cjs,ts,mts,cts,html,htm}';
-
-const KIND_BY_EXTENSION: Record<string, SourceKind> = {
-	'.js': 'javascript',
-	'.mjs': 'javascript',
-	'.cjs': 'javascript',
-	'.ts': 'typescript',
-	'.mts': 'typescript',
-	'.cts': 'typescript',
-	'.html': 'html',
-	'.htm': 'html',
-};
-
-/** `.d.ts`, `.d.mts` and `.d.cts` contain only types, so there is nothing to obfuscate. */
-export function isDeclarationFile(file: string): boolean {
-	return /\.d\.[cm]?ts$/i.test(file);
-}
-
-export function sourceKindFromPath(file: string): SourceKind | undefined {
-	return isDeclarationFile(file) ? undefined : KIND_BY_EXTENSION[path.extname(file).toLowerCase()];
-}
-
-/** Kind for an editor's language; `file` rules out declaration files. */
-export function sourceKindFromLanguage(languageId: string, file: string): SourceKind | undefined {
-	if (languageId === 'javascript' || languageId === 'html') {
-		return languageId;
-	}
-	return languageId === 'typescript' && !isDeclarationFile(file) ? 'typescript' : undefined;
-}
+export * from './sources';
 
 export interface SourceInput {
 	text: string;
@@ -50,12 +21,6 @@ export interface SourceInput {
 	configSearchDir?: string;
 	/** Shared across a command run so each `tsconfig.json` is read once. */
 	tsConfigCache?: Map<string, CompilerOptions>;
-}
-
-export interface ObfuscationResult {
-	code: string;
-	/** Present when the `sourceMap` option is on, except for HTML. */
-	map?: SourceMap;
 }
 
 /**
@@ -103,13 +68,9 @@ export function obfuscateSource(input: SourceInput, options: ObfuscatorOptions):
 	}
 }
 
-/** The files to write when `result` is saved at `outputPath`: the code, plus a `.map` file for separate source maps. */
-export function outputFiles(result: ObfuscationResult, outputPath: string, sourcePath: string | undefined, options: ObfuscatorOptions): OutputFile[] {
-	return withSourceMap(result.code, result.map, outputPath, sourcePath, {
-		mode: options.sourceMapMode === 'inline' ? 'inline' : 'separate',
-		baseUrl: options.sourceMapBaseUrl ?? '',
-		includeSources: options.sourceMapSourcesMode !== 'sources',
-	});
+/** Obfuscates plain JavaScript, returning just the code. */
+export function obfuscateCode(source: string, options: ObfuscatorOptions = buildOptions('default')): string {
+	return JavaScriptObfuscator.obfuscate(source, options).getObfuscatedCode();
 }
 
 function runObfuscator(code: string, options: ObfuscatorOptions): ObfuscationResult {
