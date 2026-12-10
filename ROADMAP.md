@@ -9,12 +9,12 @@ _Last updated: 2026-12-09._
 
 ## Status
 
-- **Latest release:** 1.1.5 (2026-11-29): C2 (run report) and C3 (syntax check of the output, **Check Obfuscated
-  Output** command).
-- **Earlier releases:** 1.1.0 (2026-10-22): the javascript-obfuscator 5.9.0 upgrade, per-file prefixes in folder runs,
+- **Latest release:** 1.2.0 (2026-12-09): A3 (javascript-obfuscator 5.12.0), B2 (Node.js debug protection) and B3
+  (obfuscation on a worker thread, with Cancel that stops a file part-way).
+- **Earlier releases:** 1.1.5 (2026-11-29): C2 (run report) and C3 (syntax check of the output, **Check Obfuscated
+  Output** command). 1.1.0 (2026-10-22): the javascript-obfuscator 5.9.0 upgrade, per-file prefixes in folder runs,
   tests, ESLint, CI and the release workflow. 1.0.0 (2026-10-02), uploaded to the VS Code Marketplace by hand.
-- **Unreleased: 1.2.0.** A3 (javascript-obfuscator 5.12.0), B2 (Node.js debug protection) and B3 (worker thread), in the CHANGELOG's "1.2.0 - Unreleased" section.
-  `package.json` is at 1.2.0; date the heading on release day.
+- **Unreleased:** nothing yet.
 - **Verified locally:** typecheck, lint, 69 unit tests, and 22 integration tests on VS Code 1.150 and 1.95.
 
 ## Done
@@ -50,7 +50,7 @@ _Last updated: 2026-12-09._
   and syntax errors are reported with their position (`src/syntaxCheck.ts`, setting `jsObfuscator.output.checkSyntax`).
   Command **Check Obfuscated Output** for files and folders (`src/checkOutput.ts`). Adds Acorn as a dependency.
 
-### 1.2.0 (not yet released)
+### 1.2.0 (released 2026-12-09)
 
 - [x] **A3:** javascript-obfuscator 5.9.0 → 5.12.0: fixes helper code turning strict mode off, several
   `controlFlowFlattening` bugs and template-literal conversion. Needs Node.js 20, which VS Code 1.95 already has. The
@@ -69,7 +69,7 @@ _Last updated: 2026-12-09._
 
 ### 1. Release setup (left over from 1.1.0)
 
-1.1.5 is released. Before the next release:
+1.2.0 is released. Before the next release:
 
 - [ ] Check that the CI workflow passes on GitHub on all three operating systems
 - [ ] Open VSX one-time setup: sign in at open-vsx.org, sign the publisher agreement, create a token, run

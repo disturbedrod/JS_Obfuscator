@@ -226,7 +226,7 @@ From lowest to highest:
 - [x] **1.1.0 (released 2026-10-22):** javascript-obfuscator 5.9.0, per-file prefixes in folder runs
 - [x] **1.1.5 (released 2026-11-29):** run report (sizes, growth ratio, time) and output syntax check, with the
   **Check Obfuscated Output** command
-- [x] **1.2.0 (not yet released):** javascript-obfuscator 5.12.0 (strict-mode and control-flow-flattening fixes);
+- [x] **1.2.0 (released 2026-12-09):** javascript-obfuscator 5.12.0 (strict-mode and control-flow-flattening fixes);
   Node.js scripts obfuscated with the `high` preset exit normally; obfuscation on a background thread, with Cancel
   that stops a file part-way
 - [ ] **Next:** Open VSX publishing, then more settings and
