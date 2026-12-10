@@ -1,8 +1,9 @@
 import { posix as path } from 'path';
-import * as JavaScriptObfuscator from 'javascript-obfuscator';
 import type { ObfuscatorOptions } from 'javascript-obfuscator';
+import { KNOWN_OPTION_NAMES } from './knownOptions';
 
-// Kept free of `vscode` imports so it can be unit tested outside the extension host.
+// Kept free of `vscode` imports so it can be unit tested outside the extension host, and free of the
+// javascript-obfuscator library at run time (types only), which only the worker loads (see src/worker.ts).
 
 export type { ObfuscatorOptions };
 
@@ -27,13 +28,11 @@ const LIBRARY_PRESET_NAMES: Record<string, PresetName> = {
 	'high-obfuscation': 'high',
 };
 
-/** Options that only mean something to the javascript-obfuscator CLI; the API ignores them. */
-export const CLI_ONLY_OPTIONS: ReadonlySet<string> = new Set(['config', 'exclude']);
-
-/** Every API option javascript-obfuscator understands; it silently ignores unknown ones, so we check against this. */
-export const KNOWN_OPTIONS: ReadonlySet<string> = new Set(
-	Object.keys(JavaScriptObfuscator.getOptionsByPreset('default')).filter((name) => !CLI_ONLY_OPTIONS.has(name)),
-);
+/**
+ * Every API option javascript-obfuscator understands; it silently ignores unknown ones, so we check against this.
+ * Generated into src/knownOptions.ts by `npm run generate-config`.
+ */
+export const KNOWN_OPTIONS: ReadonlySet<string> = new Set(KNOWN_OPTION_NAMES);
 
 export function isPresetName(value: unknown): value is PresetName {
 	return typeof value === 'string' && (PRESET_NAMES as readonly string[]).includes(value);
@@ -47,25 +46,28 @@ export function toPresetName(value: unknown): PresetName | undefined {
 	return typeof value === 'string' ? LIBRARY_PRESET_NAMES[value] : undefined;
 }
 
-/** Preset, then each override layer in order; later layers win. `optionsPreset` in overrides is ignored, the preset picks it. */
+/**
+ * Preset, then each override layer in order; later layers win. `optionsPreset` in overrides is ignored, the preset picks it.
+ *
+ * With `target: 'node'`, `debugProtectionInterval` is set to 0 unless an override layer sets it: the interval is a
+ * timer that keeps Node.js processes alive forever (the `high` preset turns it on). `debugProtection` itself stays on.
+ */
 export function buildOptions(preset: PresetName, ...overrides: ObfuscatorOptions[]): ObfuscatorOptions {
 	// `advertisement` only logs a JavaScript Obfuscator Pro ad to the console; keep it out of the extension host log.
 	const options: ObfuscatorOptions = { advertisement: false, ...PRESETS[preset] };
+	let intervalSet = false;
 	for (const layer of overrides) {
 		const { optionsPreset: _ignored, ...rest } = layer;
 		Object.assign(options, rest);
+		intervalSet ||= rest.debugProtectionInterval !== undefined;
 	}
-	return options;
+	return options.target === 'node' && !intervalSet ? { ...options, debugProtectionInterval: 0 } : options;
 }
 
 export const DEFAULT_OUTPUT_SUFFIX = '.obfuscated';
 
 /** Folder, relative to the workspace folder root, that batch runs mirror their output into. */
 export const DEFAULT_OUTPUT_FOLDER = 'obfuscated';
-
-export function obfuscateCode(source: string, options: ObfuscatorOptions = buildOptions('default')): string {
-	return JavaScriptObfuscator.obfuscate(source, options).getObfuscatedCode();
-}
 
 /** TypeScript extensions and the JavaScript extension their output gets, so `.mts`/`.cts` keep their module type. */
 const TS_OUTPUT_EXTENSIONS: Record<string, string> = { '.ts': '.js', '.mts': '.mjs', '.cts': '.cjs' };

@@ -32,6 +32,26 @@ function stubWindow<K extends keyof Window>(name: K, implementation: (...args: u
 	return calls;
 }
 
+/**
+ * Makes progress notifications report Cancel as soon as the command waits on its token, which it does once a file is
+ * on the worker thread: the cancel lands mid-file.
+ */
+function cancelProgress(): void {
+	stubWindow('withProgress', (_options, task) => {
+		let cancelled = false;
+		const token = {
+			get isCancellationRequested() {
+				return cancelled;
+			},
+			onCancellationRequested(listener: () => void) {
+				const timer = setImmediate(() => ((cancelled = true), listener()));
+				return { dispose: () => clearImmediate(timer) };
+			},
+		};
+		return (task as (progress: vscode.Progress<unknown>, token: unknown) => unknown)({ report: () => undefined }, token);
+	});
+}
+
 async function closeEditors(): Promise<void> {
 	await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 }
@@ -83,6 +103,15 @@ describe('JS Obfuscator Pro extension', () => {
 			stubWindow('showInformationMessage', () => undefined);
 			await vscode.commands.executeCommand('jsObfuscator.obfuscateFileToNewFile', file('app.js'));
 			assert.notStrictEqual(read('app.obfuscated.js'), before, 'obfuscation is random without a seed');
+		});
+
+		it('writes nothing and reports no error when cancelled', async () => {
+			cancelProgress();
+			const errors = stubWindow('showErrorMessage', () => undefined);
+			const messages = stubWindow('showInformationMessage', () => undefined);
+			await vscode.commands.executeCommand('jsObfuscator.obfuscateFileToNewFile', file('custom/pretty.js'));
+			assert.deepStrictEqual([errors.length, messages.length], [0, 0]);
+			assert.ok(!exists('custom/pretty.obfuscated.js'));
 		});
 
 		it('transpiles TypeScript into a .js file', async () => {
@@ -182,6 +211,19 @@ describe('JS Obfuscator Pro extension', () => {
 			await settings().update('output.uniquePrefixes', false, vscode.ConfigurationTarget.Workspace);
 			await runFolder();
 			assert.ok(declaredFunctions(read('obfuscated/app.js')).every((name) => name.startsWith('_0x')));
+		});
+
+		it('stops when cancelled, without writing the file in progress', async () => {
+			cancelProgress();
+			const { confirms, messages } = await runFolder();
+			assert.match(String(confirms.at(-1)?.[0]), /^JS Obfuscator Pro: Obfuscated 0 of 4 file\(s\) \(cancelled\)\.$/);
+			assert.strictEqual(messages.length, 0);
+			assert.ok(!exists('obfuscated'));
+
+			// The worker thread was stopped by the cancel; the next run starts a new one.
+			restores.splice(0).reverse().forEach((restore) => restore());
+			await runFolder();
+			assert.strictEqual(runScripts([read('obfuscated/app.js')], 'greeting'), 'Hello from app');
 		});
 
 		it('does nothing when the confirmation is cancelled', async () => {

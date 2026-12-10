@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { checkOutput } from './checkOutput';
 import { createConfigFile, selectPreset } from './configCommands';
 import { obfuscateFileAs, obfuscateFileToNewFile } from './obfuscateFile';
+import { disposeWorker } from './obfuscation';
 import { obfuscateFolders } from './obfuscateFolder';
 import { obfuscateSelection } from './obfuscateSelection';
 import { registerPreview } from './preview';
@@ -31,7 +32,9 @@ export function activate(context: vscode.ExtensionContext): void {
 	);
 }
 
-export function deactivate(): void {}
+export function deactivate(): void {
+	disposeWorker();
+}
 
 // Menus pass the clicked resource and, from the Explorer, the multi-selection. Other callers pass other
 // things (the editor title menu passes `{ groupId }` second), so keep only real URIs.

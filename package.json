@@ -2,7 +2,7 @@
   "name": "js-obfuscator-pro",
   "displayName": "JS Obfuscator Pro",
   "description": "Obfuscate JavaScript, TypeScript and inline HTML scripts from inside VS Code.",
-  "version": "1.1.5",
+  "version": "1.2.0",
   "publisher": "rsandoval1206",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -202,7 +202,7 @@
               "Renamed identifiers, all strings base64-encoded. Fast, small output.",
               "Adds self-defending code and disables console output.",
               "Adds control-flow flattening, dead code and split strings. Slower, larger output.",
-              "Adds rc4 string encoding and debug protection. Much slower and larger. Browser code only: debug protection keeps a timer running, so Node.js processes never exit."
+              "Adds rc4 string encoding and debug protection. Much slower and larger. With `target` set to node, the debug-protection timer is left off so Node.js processes can exit."
             ],
             "markdownDescription": "Base obfuscation preset. The `#jsObfuscator.options.*#` settings you change, then `.obfuscatorrc.json`, are applied on top of it.",
             "order": 0
@@ -439,7 +439,7 @@
     "vscode:prepublish": "npm run typecheck && npm run bundle -- --minify",
     "compile": "npm run typecheck && npm run bundle",
     "typecheck": "tsc -p ./ --noEmit && tsc -p test",
-    "bundle": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
+    "bundle": "esbuild src/extension.ts src/worker.ts --bundle --outdir=out --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
     "watch": "npm run bundle -- --watch=forever",
     "lint": "eslint .",
     "build-tests": "node scripts/build-tests.mjs",
@@ -468,7 +468,7 @@
   "dependencies": {
     "@jridgewell/remapping": "^2.3.5",
     "acorn": "^8.15.0",
-    "javascript-obfuscator": "^5.9.0",
+    "javascript-obfuscator": "^5.12.0",
     "parse5": "^7.3.0",
     "typescript": "^5.9.3"
   }

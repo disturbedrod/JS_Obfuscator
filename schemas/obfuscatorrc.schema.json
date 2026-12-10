@@ -59,7 +59,7 @@
 			"type": "boolean"
 		},
 		"debugProtectionInterval": {
-			"description": "Milliseconds between debug-protection checks; 0 disables the interval. Needs debugProtection.",
+			"description": "Milliseconds between debug-protection checks; 0 disables the interval. Needs debugProtection. Set to 0 by this extension when target is node, unless you set it: the timer would keep Node.js processes from exiting.",
 			"type": "integer",
 			"minimum": 0
 		},

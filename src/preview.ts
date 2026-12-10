@@ -2,9 +2,9 @@ import { posix as path } from 'path';
 import * as vscode from 'vscode';
 import { getOutputSettings } from './config';
 import { pickOutputUri, showOutput, siblingOutputUri } from './obfuscateFile';
-import { Obfuscated, ObfuscationRun, OutputFileUri, documentKind, outputFilesFor, writeOutputFiles } from './obfuscation';
+import { Obfuscated, ObfuscationCancelled, ObfuscationRun, OutputFileUri, documentKind, outputFilesFor, writeOutputFiles } from './obfuscation';
 import { getOutputPath } from './obfuscator';
-import { SourceKind } from './pipeline';
+import { SourceKind } from './sources';
 import { displayName, errorMessage } from './util';
 
 export const PREVIEW_SCHEME = 'js-obfuscator-preview';
@@ -72,8 +72,8 @@ async function previewObfuscation(provider: PreviewProvider, uri: vscode.Uri | u
 
 	try {
 		const obfuscated = await vscode.window.withProgress(
-			{ location: vscode.ProgressLocation.Notification, title: `Obfuscating ${displayName(source.uri)}…` },
-			() => new ObfuscationRun().obfuscate(source.uri, source.getText(), kind),
+			{ location: vscode.ProgressLocation.Notification, title: `Obfuscating ${displayName(source.uri)}…`, cancellable: true },
+			(_progress, token) => new ObfuscationRun().obfuscate(source.uri, source.getText(), kind, undefined, token),
 		);
 
 		const outputUri = source.isUntitled ? undefined : source.uri.with({ path: getOutputPath(source.uri.path, getOutputSettings(source.uri).suffix) });
@@ -85,6 +85,9 @@ async function previewObfuscation(provider: PreviewProvider, uri: vscode.Uri | u
 		const title = `${path.basename(source.uri.path)} ↔ ${path.basename(displayPath)} (Obfuscation Preview)`;
 		await vscode.commands.executeCommand('vscode.diff', source.uri, previewUri, title, { preview: false });
 	} catch (err) {
+		if (err instanceof ObfuscationCancelled) {
+			return;
+		}
 		vscode.window.showErrorMessage(`JS Obfuscator Pro: could not obfuscate ${displayName(source.uri)}: ${errorMessage(err)}`);
 	}
 }
