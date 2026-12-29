@@ -2,7 +2,7 @@
   "name": "js-obfuscator-pro",
   "displayName": "JS Obfuscator Pro",
   "description": "Obfuscate JavaScript, TypeScript and inline HTML scripts from inside VS Code.",
-  "version": "1.2.0",
+  "version": "1.2.7",
   "publisher": "rsandoval1206",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -468,7 +468,7 @@
   "dependencies": {
     "@jridgewell/remapping": "^2.3.5",
     "acorn": "^8.15.0",
-    "javascript-obfuscator": "^5.12.0",
+    "javascript-obfuscator": "^5.12.3",
     "parse5": "^7.3.0",
     "typescript": "^5.9.3"
   }
