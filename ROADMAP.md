@@ -5,7 +5,7 @@ user-facing changes of each release; this file tracks the plan. When an item is 
 **Done**, and add it to an "Unreleased" section at the top of the CHANGELOG (create it if needed). Rename that
 section to the version number when you release.
 
-_Last updated: 2026-12-09._
+_Last updated: 2026-12-28._
 
 ## Status
 
@@ -14,7 +14,7 @@ _Last updated: 2026-12-09._
 - **Earlier releases:** 1.1.5 (2026-11-29): C2 (run report) and C3 (syntax check of the output, **Check Obfuscated
   Output** command). 1.1.0 (2026-10-22): the javascript-obfuscator 5.9.0 upgrade, per-file prefixes in folder runs,
   tests, ESLint, CI and the release workflow. 1.0.0 (2026-10-02), uploaded to the VS Code Marketplace by hand.
-- **Unreleased:** nothing yet.
+- **Not yet published:** 1.2.7: A4 (javascript-obfuscator 5.12.3).
 - **Verified locally:** typecheck, lint, 69 unit tests, and 22 integration tests on VS Code 1.150 and 1.95.
 
 ## Done
@@ -64,6 +64,12 @@ _Last updated: 2026-12-09._
   is cancellable. The extension bundle no longer loads TypeScript or javascript-obfuscator (6.5 MB → 0.33 MB): light
   helpers moved to `src/sources.ts`, and the option names used to check `.obfuscatorrc.json` are generated into
   `src/knownOptions.ts`.
+
+### 1.2.7 (not yet published)
+
+- [x] **A4:** javascript-obfuscator 5.12.0 → 5.12.3: fixes for `disableConsoleOutput`, `controlFlowFlattening`,
+  `transformObjectKeys` and dynamic `import()` options, and faster obfuscation. The regenerated settings and schema
+  did not change.
 
 ## Next steps
 

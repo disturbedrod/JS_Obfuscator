@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.7 - 2026-12-28
+
+### Changed
+
+- javascript-obfuscator upgraded from 5.12.0 to 5.12.3. The options are unchanged. Fixes that affect this extension:
+  - `disableConsoleOutput` replaces the console methods once, when the script starts, instead of on every call of the
+    function its code was placed in, which kept using more memory.
+  - `controlFlowFlattening` no longer produces invalid code for quoted class member names, or evaluates the arguments
+    of an optional call (`fn?.(++count)`) when the function is `null` or `undefined`.
+  - `transformObjectKeys` no longer moves an object literal out of a loop condition or update expression, or produces
+    invalid code for object methods that use `super`.
+  - `renameProperties` no longer breaks private brand checks (`#foo in obj`).
+  - The options of a dynamic `import()`, such as `{ with: { type: 'json' } }`, are kept.
+  - Strings with lone surrogates, and escape sequences in code passed to `eval`, keep their values.
+  - `rc4` strings decode correctly when another script defines a read-only indexed property on `Array.prototype`.
+  - Obfuscation is faster (7-27% according to the library's changelog).
+
 ## 1.2.0 - 2026-12-09
 
 ### Fixed
